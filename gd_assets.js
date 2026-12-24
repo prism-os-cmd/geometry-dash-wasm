@@ -198,6 +198,35 @@
       : 'dev';
   }
 
+  async function fetchSplitGzip(baseUrl, signal) {
+  var parts = [
+    baseUrl + '.part1.gz',
+    baseUrl + '.part2.gz'
+  ];
+
+  var responses = await Promise.all(parts.map(function (url) {
+    return fetch(url, { cache: 'force-cache', signal: signal })
+      .then(function (r) {
+        if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
+        return r.arrayBuffer();
+      });
+  }));
+
+  var total = responses.reduce(function (n, b) {
+    return n + b.byteLength;
+  }, 0);
+
+  var combined = new Uint8Array(total);
+  var offset = 0;
+
+  responses.forEach(function (buffer) {
+    combined.set(new Uint8Array(buffer), offset);
+    offset += buffer.byteLength;
+  });
+
+  return combined;
+}
+
   function manifest() {
     if (!manifestPromise) {
       manifestPromise = fetch(
