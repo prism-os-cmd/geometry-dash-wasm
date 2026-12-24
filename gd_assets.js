@@ -1,10 +1,11 @@
-/* Lossless, cacheable assets on static hosts, including GitHub Pages.
+
+/* Lossless, cacheable assets on static hosts.
  * Split WASM support:
- *   wasm-523d9362955eba27a8ce64ec.part1
- *   wasm-523d9362955eba27a8ce64ec.part2
+ *   wasm-523d9362955eba27a8ce64ec.part1.gz
+ *   wasm-523d9362955eba27a8ce64ec.part2.gz
  *
- * Chunks are cached in CacheStorage, decompressed at most two at a time,
- * stall-watched, and retried with integrity checks.
+ * Parts are cached independently, reconstructed in order,
+ * decompressed, and instantiated.
  */
 
 (function () {
@@ -69,12 +70,10 @@
   function readChunk(reader, timeoutMs) {
     return new Promise(function (resolve, reject) {
       var timer = setTimeout(function () {
-        reject(
-          new Error(
-            'Asset transfer stalled for ' +
-            Math.round(timeoutMs / 1000) + 's'
-          )
-        );
+        reject(new Error(
+          'Asset transfer stalled for ' +
+          Math.round(timeoutMs / 1000) + 's'
+        ));
       }, timeoutMs);
 
       reader.read().then(
@@ -142,11 +141,7 @@
 
     var joined = new Uint8Array(total);
 
-    for (
-      var i = 0, off = 0;
-      i < parts.length;
-      i++
-    ) {
+    for (var i = 0, off = 0; i < parts.length; i++) {
       joined.set(parts[i], off);
       off += parts[i].length;
     }
@@ -198,35 +193,6 @@
       : 'dev';
   }
 
-  async function fetchSplitGzip(baseUrl, signal) {
-  var parts = [
-    baseUrl + '.part1.gz',
-    baseUrl + '.part2.gz'
-  ];
-
-  var responses = await Promise.all(parts.map(function (url) {
-    return fetch(url, { cache: 'force-cache', signal: signal })
-      .then(function (r) {
-        if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
-        return r.arrayBuffer();
-      });
-  }));
-
-  var total = responses.reduce(function (n, b) {
-    return n + b.byteLength;
-  }, 0);
-
-  var combined = new Uint8Array(total);
-  var offset = 0;
-
-  responses.forEach(function (buffer) {
-    combined.set(new Uint8Array(buffer), offset);
-    offset += buffer.byteLength;
-  });
-
-  return combined;
-}
-
   function manifest() {
     if (!manifestPromise) {
       manifestPromise = fetch(
@@ -234,9 +200,7 @@
         { cache: 'no-cache' }
       ).then(function (r) {
         if (!r.ok) {
-          throw new Error(
-            'Asset manifest HTTP ' + r.status
-          );
+          throw new Error('Asset manifest HTTP ' + r.status);
         }
 
         return r.json();
@@ -256,8 +220,7 @@
         Module.dataFileDownloads || {};
 
       Module.dataFileDownloads[
-        'gd_web.' +
-        (kind === 'data' ? 'data' : 'wasm')
+        'gd_web.' + (kind === 'data' ? 'data' : 'wasm')
       ] = {
         loaded: loaded,
         total: total
@@ -284,9 +247,7 @@
       });
 
       if (!r.ok) {
-        throw new Error(
-          entry.url + ': HTTP ' + r.status
-        );
+        throw new Error(entry.url + ': HTTP ' + r.status);
       }
 
       if (!r.body) {
@@ -344,6 +305,10 @@
     return /Network error|Failed to read|ERR_|fetch|aborted|stream|stalled|interrupted|HTTP 403|HTTP 429|HTTP 5\d\d/i.test(msg);
   }
 
+  /*
+   * DATA DOWNLOAD
+   */
+
   async function data(url, expectedSize) {
     if (typeof DecompressionStream === 'undefined') {
       return rawData(url, expectedSize);
@@ -358,7 +323,6 @@
     }
 
     var out = new Uint8Array(expectedSize);
-
     var controller = new AbortController();
 
     var index = 0;
@@ -416,7 +380,6 @@
         );
 
         out.set(bytes, chunk.offset);
-
         loaded += bytes.length;
 
         report('data', loaded, expectedSize);
@@ -445,14 +408,11 @@
       });
 
       if (!r.ok) {
-        throw new Error(
-          'Game data HTTP ' + r.status
-        );
+        throw new Error('Game data HTTP ' + r.status);
       }
 
       var out = new Uint8Array(expectedSize);
       var offset = 0;
-
       var reader = r.body.getReader();
 
       for (;;) {
@@ -460,12 +420,8 @@
 
         if (next.done) break;
 
-        if (
-          offset + next.value.length > out.length
-        ) {
-          throw new Error(
-            'Game data has the wrong size.'
-          );
+        if (offset + next.value.length > out.length) {
+          throw new Error('Game data has the wrong size.');
         }
 
         out.set(next.value, offset);
@@ -475,9 +431,7 @@
       }
 
       if (offset !== expectedSize) {
-        throw new Error(
-          'Game data download was interrupted.'
-        );
+        throw new Error('Game data download was interrupted.');
       }
 
       return out.buffer;
@@ -487,7 +441,7 @@
   }
 
   /*
-   * SPLIT WASM SUPPORT
+   * SPLIT WASM DOWNLOAD
    */
 
   async function fetchWasmPart(url, attempt) {
@@ -514,9 +468,7 @@
     });
 
     if (!response.ok) {
-      throw new Error(
-        url + ': HTTP ' + response.status
-      );
+      throw new Error(url + ': HTTP ' + response.status);
     }
 
     if (!response.body) {
@@ -550,9 +502,7 @@
         await acquire();
 
         try {
-          if (
-            typeof DecompressionStream === 'undefined'
-          ) {
+          if (typeof DecompressionStream === 'undefined') {
             throw new Error(
               'Gzip decompression is unavailable.'
             );
@@ -563,61 +513,54 @@
             document.baseURI
           );
 
-          if (
-            !originalURL.pathname.endsWith('.gz')
-          ) {
+          if (!originalURL.pathname.endsWith('.gz')) {
             throw new Error(
               'Expected a .gz WASM asset URL.'
             );
           }
 
-          var part1URL = new URL(
-            originalURL.href
-          );
+          /*
+           * IMPORTANT:
+           * Replace the final .gz with .part1.gz
+           * and .part2.gz, respectively.
+           */
 
-          var part2URL = new URL(
-            originalURL.href
-          );
+          var part1URL = new URL(originalURL.href);
+          var part2URL = new URL(originalURL.href);
 
           part1URL.pathname =
             part1URL.pathname.replace(
               /\.gz$/,
-              '.part1'
+              '.part1.gz'
             );
 
           part2URL.pathname =
             part2URL.pathname.replace(
               /\.gz$/,
-              '.part2'
+              '.part2.gz'
             );
 
-          console.log(
-            '[WASM] Downloading split files...'
-          );
+          console.log('[WASM] Downloading split files...');
 
           var parts = await Promise.all([
-            fetchWasmPart(
-              part1URL.href,
-              attempt
-            ),
-            fetchWasmPart(
-              part2URL.href,
-              attempt
-            )
+            fetchWasmPart(part1URL.href, attempt),
+            fetchWasmPart(part2URL.href, attempt)
           ]);
 
           var part1 = parts[0];
           var part2 = parts[1];
 
           console.log(
-            '[WASM] Part 1: ' + part1.length +
-            ' bytes'
+            '[WASM] Part 1: ' + part1.length + ' bytes'
           );
 
           console.log(
-            '[WASM] Part 2: ' + part2.length +
-            ' bytes'
+            '[WASM] Part 2: ' + part2.length + ' bytes'
           );
+
+          /*
+           * Reconstruct the original gzip file.
+           */
 
           var compressed = new Uint8Array(
             part1.length + part2.length
@@ -630,6 +573,10 @@
             '[WASM] Reconstructed compressed size: ' +
             compressed.length
           );
+
+          /*
+           * Decompress the reconstructed gzip.
+           */
 
           var decompressedStream =
             new Blob([compressed])
@@ -648,11 +595,31 @@
             wasmBytes.length
           );
 
+          /*
+           * Validate against the manifest's
+           * expected uncompressed WASM size.
+           */
+
+          if (
+            m.wasm.size &&
+            wasmBytes.length !== m.wasm.size
+          ) {
+            throw new Error(
+              'WASM size mismatch: expected ' +
+              m.wasm.size + ', received ' +
+              wasmBytes.length
+            );
+          }
+
           report(
             'wasm',
-            compressed.length,
-            compressed.length
+            wasmBytes.length,
+            m.wasm.size || wasmBytes.length
           );
+
+          /*
+           * Compile and instantiate the WASM.
+           */
 
           var result = await WebAssembly.instantiate(
             wasmBytes,
@@ -681,12 +648,14 @@
     );
   }
 
+  /*
+   * ERROR HANDLING
+   */
+
   function fail(e) {
     console.error(e);
 
-    var el = document.getElementById(
-      'errOverlay'
-    );
+    var el = document.getElementById('errOverlay');
 
     if (el) {
       el.textContent =
@@ -698,6 +667,10 @@
     }
   }
 
+  /*
+   * PUBLIC API
+   */
+
   window.GDAssets = {
 
     loadScript: async function () {
@@ -708,9 +681,7 @@
         m.game.gameVersion &&
         m.game.steamBuild
       ) {
-        var badge = document.getElementById(
-          'version'
-        );
+        var badge = document.getElementById('version');
 
         if (badge) {
           badge.textContent =
@@ -739,9 +710,7 @@
                 'gd_web.js?v=' + version(),
                 { cache: 'force-cache' }
               )
-            : await compressedResponse(
-                m.loader
-              );
+            : await compressedResponse(m.loader);
 
         if (!response.ok) {
           throw new Error(
@@ -754,9 +723,7 @@
           stallMs
         );
 
-        return new TextDecoder(
-          'utf-8'
-        ).decode(bytes);
+        return new TextDecoder('utf-8').decode(bytes);
 
       } finally {
         release();
@@ -775,18 +742,13 @@
         });
       }
 
-      return pending[url].then(
-        function (result) {
-          delete pending[url];
-          return result;
-        }
-      );
+      return pending[url].then(function (result) {
+        delete pending[url];
+        return result;
+      });
     },
 
-    instantiateWasm: function (
-      imports,
-      success
-    ) {
+    instantiateWasm: function (imports, success) {
       wasm(imports, success).catch(fail);
       return {};
     },
