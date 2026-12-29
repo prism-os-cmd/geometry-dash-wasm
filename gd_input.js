@@ -1,4 +1,3 @@
-
 /*
  * Geometry Dash WASM - Input System
  * Input interception, monitoring and performance tracking.
@@ -277,6 +276,9 @@
   // GAME INPUT POLLING
 
   Module.gdPollInput = function () {
+    // FIX: the game is asking for input, so it is ready to receive it.
+    window.__gdInputReady = true;
+
     if (head >= Module.gdInputQueue.length) {
       return null;
     }
