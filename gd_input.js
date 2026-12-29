@@ -153,6 +153,8 @@
   };
 
   function ready() {
+    // FIX: nothing else sets this flag, so set it once the runtime has started.
+    if (window.__gdRuntimeReady) window.__gdInputReady = true;
     return window.__gdInputReady === true;
   }
 
@@ -276,9 +278,6 @@
   // GAME INPUT POLLING
 
   Module.gdPollInput = function () {
-    // FIX: the game is asking for input, so it is ready to receive it.
-    window.__gdInputReady = true;
-
     if (head >= Module.gdInputQueue.length) {
       return null;
     }
