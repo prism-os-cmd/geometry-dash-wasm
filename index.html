@@ -1,749 +1,808 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<script src="gd_scramjet.js"></script>
-<script>
-window.__gdScramjetOff=/[?&]noscramjet(=|&|$)/.test(location.search);
-window.__gdProxyBases=(function(){
-    var d=[
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <title>Geometry Dash</title>
+  <link rel="icon" href="ref/favicon.ico">
+
+  <script src="gd_scramjet.js"></script>
+  <script>
+    window.__gdScramjetOff = /[?&]noscramjet(=|&|$)/.test(location.search);
+
+    window.__gdProxyBases = (function () {
+      var defaults = [
         "https://proxy.corsfix.com/?",
         "https://corsproxy.io/?url=",
         "https://api.allorigins.win/raw?url="
+      ];
+
+      try {
+        var requested = new URLSearchParams(location.search).get("proxy");
+        if (requested) {
+          try { localStorage.setItem("gdProxyBase", requested); } catch (_) {}
+          return [requested];
+        }
+
+        var saved = localStorage.getItem("gdProxyBase");
+        if (saved) return [saved].concat(defaults.filter(function (url) {
+          return url !== saved;
+        }));
+      } catch (_) {}
+
+      return defaults;
+    })();
+
+    window.__gdProxyBase = window.__gdProxyBases[0];
+    window.__gdProxyPass = [
+      "googletagmanager",
+      "cloudflareinsights",
+      "gstatic",
+      "googleapis",
+      "corsfix",
+      "corsproxy",
+      "allorigins"
     ];
-    try {
-        var q=new URLSearchParams(location.search).get("proxy");
-        if(q){
-            try{localStorage.setItem("gdProxyBase",q);}catch(e){}
-            return[q];
-        }
-        var s=localStorage.getItem("gdProxyBase");
-        if(s)return[s].concat(d.filter(function(x){return x!==s;}));
-    }catch(e){}
-    return d;
-})();
-window.__gdProxyBase=window.__gdProxyBases[0];
-window.__gdProxyPass=[
-    "googletagmanager","cloudflareinsights","jsdelivr",
-    "gstatic","googleapis","corsfix","corsproxy","allorigins"
-];
 
-window.__gdProxyTarget=function(u){
-    var k="/__proxy?url=";
-    if(typeof u!=="string")return null;
-    for(var b=0;b<window.__gdProxyBases.length;b++)
-        if(u.indexOf(window.__gdProxyBases[b])===0)return null;
+    window.__gdProxyTarget = function (url) {
+      var proxyPath = "/__proxy?url=";
+      if (typeof url !== "string") return null;
 
-    var i=u.indexOf(k);
-    if(i>=0){
-        if(i>0){
-            try{
-                if(new URL(u.slice(0,i)).origin!==location.origin)return null;
-            }catch(e){return null;}
-        }
-        var s=u.slice(i+k.length);
-        try{return decodeURIComponent(s);}catch(e){return s;}
-    }
+      for (var i = 0; i < window.__gdProxyBases.length; i++) {
+        if (url.indexOf(window.__gdProxyBases[i]) === 0) return null;
+      }
 
-    if(/^https?:\/\//i.test(u)){
-        try{
-            var w=new URL(u);
-            if(w.origin===location.origin)return null;
-            for(var p=0;p<window.__gdProxyPass.length;p++)
-                if(w.hostname.indexOf(window.__gdProxyPass[p])>=0)return null;
-            return u;
-        }catch(e){return null;}
-    }
-    return null;
-};
-
-window.__gdProxyBuild=function(base,target){
-    if(base.indexOf("corsfix")>=0)return base+target;
-    return base+encodeURIComponent(target);
-};
-
-(function(){
-    var nativeFetch=window.fetch.bind(window);
-
-    function retryable(st){
-        return st===401||st===403||st===429||st===503;
-    }
-
-    function secret(init){
-        try{
-            var b=init&&init.body;
-            if(!b)return false;
-            var t=typeof b==="string"?b:new TextDecoder().decode(b);
-            return /(^|&)(gjp2?|password)=/.test(t);
-        }catch(e){return false;}
-    }
-
-    function attempt(input,init,target,form,idx){
-        if(idx>=0&&secret(init))
-            return Promise.reject(new TypeError("login data is only sent through the site's own proxy"));
-
-        if(idx<0){
-            return nativeFetch(input,init).then(function(res){
-                if(form){
-                    if(res.status===404){
-                        window.__gdProxyLocal=false;
-                        return attempt(input,init,target,form,0);
-                    }
-                    window.__gdProxyLocal=true;
-                    return res;
-                }
-                if(retryable(res.status))
-                    return attempt(input,init,target,form,0);
-                return res;
-            },function(){
-                if(form)window.__gdProxyLocal=false;
-                return attempt(input,init,target,form,0);
-            });
+      var proxyIndex = url.indexOf(proxyPath);
+      if (proxyIndex >= 0) {
+        if (proxyIndex > 0) {
+          try {
+            if (new URL(url.slice(0, proxyIndex)).origin !== location.origin) return null;
+          } catch (_) {
+            return null;
+          }
         }
 
-        var url=window.__gdProxyBuild(window.__gdProxyBases[idx],target);
-        var out=(typeof input==="string")?url:
-            ((typeof Request!=="undefined")?new Request(url,input):url);
+        var encoded = url.slice(proxyIndex + proxyPath.length);
+        try { return decodeURIComponent(encoded); } catch (_) { return encoded; }
+      }
 
-        return nativeFetch(out,init).then(function(res){
-            if(retryable(res.status)&&idx<window.__gdProxyBases.length-1)
-                return attempt(input,init,target,form,idx+1);
-            window.__gdProxyBase=window.__gdProxyBases[idx];
-            return res;
-        },function(err){
-            if(idx<window.__gdProxyBases.length-1)
-                return attempt(input,init,target,form,idx+1);
-            throw err;
+      if (/^https?:\/\//i.test(url)) {
+        try {
+          var parsed = new URL(url);
+          if (parsed.origin === location.origin) return null;
+
+          for (var j = 0; j < window.__gdProxyPass.length; j++) {
+            if (parsed.hostname.indexOf(window.__gdProxyPass[j]) >= 0) return null;
+          }
+          return url;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      return null;
+    };
+
+    window.__gdProxyBuild = function (base, target) {
+      return base.indexOf("corsfix") >= 0
+        ? base + target
+        : base + encodeURIComponent(target);
+    };
+
+    (function () {
+      var nativeFetch = window.fetch.bind(window);
+
+      function retryable(status) {
+        return status === 401 || status === 403 || status === 408 ||
+          status === 429 || status === 500 || status === 502 ||
+          status === 503 || status === 504;
+      }
+
+      function containsLoginData(init) {
+        try {
+          var body = init && init.body;
+          if (!body) return false;
+          var value = typeof body === "string" ? body : new TextDecoder().decode(body);
+          return /(^|&)(gjp2?|password)=/.test(value);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function attempt(input, init, target, isFormProxy, proxyIndex) {
+        if (proxyIndex >= 0 && containsLoginData(init)) {
+          return Promise.reject(new TypeError(
+            "Login data is only sent through the site's own proxy"
+          ));
+        }
+
+        if (proxyIndex < 0) {
+          return nativeFetch(input, init).then(function (response) {
+            if (isFormProxy) {
+              if (response.status === 404) {
+                window.__gdProxyLocal = false;
+                return attempt(input, init, target, isFormProxy, 0);
+              }
+              window.__gdProxyLocal = true;
+              return response;
+            }
+
+            return retryable(response.status)
+              ? attempt(input, init, target, isFormProxy, 0)
+              : response;
+          }, function () {
+            if (isFormProxy) window.__gdProxyLocal = false;
+            return attempt(input, init, target, isFormProxy, 0);
+          });
+        }
+
+        var proxyURL = window.__gdProxyBuild(
+          window.__gdProxyBases[proxyIndex],
+          target
+        );
+
+        var request = typeof input === "string"
+          ? proxyURL
+          : (typeof Request !== "undefined" ? new Request(proxyURL, input) : proxyURL);
+
+        return nativeFetch(request, init).then(function (response) {
+          if (retryable(response.status) &&
+              proxyIndex < window.__gdProxyBases.length - 1) {
+            return attempt(input, init, target, isFormProxy, proxyIndex + 1);
+          }
+
+          window.__gdProxyBase = window.__gdProxyBases[proxyIndex];
+          return response;
+        }, function (error) {
+          if (proxyIndex < window.__gdProxyBases.length - 1) {
+            return attempt(input, init, target, isFormProxy, proxyIndex + 1);
+          }
+          throw error;
         });
-    }
+      }
 
-    window.fetch=function(input,init){
-        var u=(typeof input==="string")?input:(input&&input.url);
-        var target=window.__gdProxyTarget(u);
-        if(target===null)return nativeFetch(input,init);
+      window.fetch = function (input, init) {
+        var url = typeof input === "string" ? input : (input && input.url);
+        var target = window.__gdProxyTarget(url);
+        if (target === null) return nativeFetch(input, init);
 
-        var form=u.indexOf("/__proxy?url=")>=0;
+        var isFormProxy = url.indexOf("/__proxy?url=") >= 0;
 
-        function rest(){
-            if(form&&window.__gdProxyLocal===false)
-                return attempt(input,init,target,form,0);
-            return attempt(input,init,target,form,-1);
+        function fallback() {
+          if (isFormProxy && window.__gdProxyLocal === false) {
+            return attempt(input, init, target, isFormProxy, 0);
+          }
+          return attempt(input, init, target, isFormProxy, -1);
         }
 
-        if(form&&window.__gdScramjetFetch&&!window.__gdScramjetOff){
-            return window.__gdScramjetFetch(target,init).then(function(r){
-                window.__gdScramjetFails=0;
-                return r;
-            },function(e){
-                console.warn("[scramjet] "+e);
-                window.__gdScramjetFails=(window.__gdScramjetFails|0)+1;
-                if(window.__gdScramjetFails>=3)window.__gdScramjetOff=true;
-                return rest();
-            });
+        if (isFormProxy && window.__gdScramjetFetch && !window.__gdScramjetOff) {
+          return window.__gdScramjetFetch(target, init).then(function (response) {
+            window.__gdScramjetFails = 0;
+            return response;
+          }, function (error) {
+            console.warn("[scramjet]", error);
+            window.__gdScramjetFails = (window.__gdScramjetFails | 0) + 1;
+            if (window.__gdScramjetFails >= 3) window.__gdScramjetOff = true;
+            return fallback();
+          });
         }
-        return rest();
-    };
 
-    var nativeOpen=XMLHttpRequest.prototype.open;
-    XMLHttpRequest.prototype.open=function(method,url){
-        if(typeof url==="string"){
-            var target=window.__gdProxyTarget(url);
-            if(target!==null){
-                var form=url.indexOf("/__proxy?url=")>=0;
-                if(!(form&&window.__gdProxyLocal!==false))
-                    arguments[1]=window.__gdProxyBuild(
-                        window.__gdProxyBase||window.__gdProxyBases[0],target
-                    );
+        return fallback();
+      };
+
+      var nativeOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        if (typeof url === "string") {
+          var target = window.__gdProxyTarget(url);
+          if (target !== null) {
+            var isFormProxy = url.indexOf("/__proxy?url=") >= 0;
+            if (!(isFormProxy && window.__gdProxyLocal !== false)) {
+              arguments[1] = window.__gdProxyBuild(
+                window.__gdProxyBase || window.__gdProxyBases[0],
+                target
+              );
             }
+          }
         }
-        return nativeOpen.apply(this,arguments);
-    };
-})();
-</script>
+        return nativeOpen.apply(this, arguments);
+      };
+    })();
+  </script>
 
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-PXHK7Q7G3Z"></script>
-<script>
-window.dataLayer=window.dataLayer||[];
-function gtag(){dataLayer.push(arguments);}
-gtag("js",new Date());
-gtag("config","G-PXHK7Q7G3Z");
-</script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PXHK7Q7G3Z"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag("js", new Date());
+    gtag("config", "G-PXHK7Q7G3Z");
+  </script>
 
-<script>
-window.__framed=window.self!==window.top;
+  <style>
+    * { box-sizing: border-box; }
 
-window.addEventListener("message",function(e){
-    if(e.data==="gd-focus"){
-        window.focus();
-        var c=document.getElementById("canvas");
-        if(c)try{c.focus({preventScroll:true});}catch(t){}
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #000;
     }
 
-    if(e.data==="gd-fullscreen"){
-        var c2=document.getElementById("canvas");
-        try{
-            if(document.fullscreenElement)document.exitFullscreen();
-            else if(c2){
-                var r=c2.requestFullscreen||c2.webkitRequestFullscreen;
-                if(r)r.call(c2);
-            }
-        }catch(t){}
+    body {
+      color: #ddd;
+      font-family: monospace;
     }
-});
 
-document.addEventListener("click",function(){
-    try{
-        if(window.parent!==window)
-            window.parent.postMessage("gd-click","*");
-    }catch(t){}
-});
-</script>
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: #000;
+    }
 
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#000000">
+    /* The game canvas is the only visible app element. */
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      transform: none;
+      transition: none;
+    }
 
-<link rel="icon" href="ref/favicon.ico">
-<title>Geometry Dash WASM</title>
+    #stage.in { transform: none; }
 
-<style>
-html{background:#000;}
-body{
-    margin:0;height:100%;color:#ddd;
-    font-family:monospace;overflow:hidden;
-}
-#bg{
-    position:fixed;inset:0;z-index:-1;
-    overflow:hidden;pointer-events:none;
-}
-body.playing #bg::before{animation:none;filter:none;}
-#bg::before{
-    content:"";position:absolute;top:-4%;left:0;
-    width:200%;height:108%;
-    background:url("ref/fondo_gd.jpg") repeat-x;
-    background-size:50% 100%;
-    filter:blur(12px);
-    animation:bgdrift 90s linear infinite;
-}
-@keyframes bgdrift{
-    from{transform:translateX(0);}
-    to{transform:translateX(-50%);}
-}
-@media(prefers-reduced-motion:reduce){
-    #bg::before{animation:none;}
-}
-#app{
-    display:flex;flex-direction:column;height:100vh;
-}
-#logoDock{
-    flex:0 0 auto;display:flex;justify-content:center;
-    padding:6px 0 2px;opacity:0;
-    transition:opacity .45s linear;
-}
-#logoDock.in{opacity:1;}
-#logoDock img{
-    max-height:64px;max-width:40vw;width:auto;height:auto;
-}
-#stage{
-    flex:1 1 auto;min-height:0;
-    display:flex;justify-content:center;align-items:center;
-    transform:translateY(-170%);
-    transition:transform .55s cubic-bezier(.2,.85,.25,1);
-}
-#stage.in{transform:translateY(0);}
-canvas{
-    max-width:96vw;max-height:100%;width:auto;height:auto;
-    background:#000;image-rendering:pixelated;
-    outline:none;display:block;user-select:none;
-    touch-action:none;
-}
-#midbar{
-    flex:0 0 auto;display:flex;flex-wrap:wrap;
-    align-items:center;justify-content:center;
-    gap:6px;padding:8px 0 6px;
-    font-size:12px;color:#aaa;opacity:0;
-    transform:translateY(120%);
-    transition:transform .55s cubic-bezier(.2,.85,.25,1),opacity .45s;
-}
-#midbar.in{opacity:1;transform:translateY(0);}
-#bars{
-    display:flex;flex-direction:column;gap:5px;
-    transition:transform .5s cubic-bezier(.2,.85,.25,1),opacity .45s;
-}
-#bars.fall{
-    transform:translateY(30px);opacity:0;pointer-events:none;
-}
-.abrow{display:flex;align-items:center;gap:7px;}
-.ablabel{
-    width:100px;text-align:right;color:#888;
-    font-size:10px;letter-spacing:.5px;white-space:nowrap;
-}
-.abtrack{
-    position:relative;width:220px;height:8px;
-    background:#111;border:1px solid #333;
-    border-radius:4px;overflow:hidden;
-}
-.abfill{
-    width:0%;height:100%;background:#ccc;
-    border-radius:3px;transition:width .15s;
-}
-.abpct{
-    width:118px;text-align:left;color:#999;
-    font-size:11px;white-space:nowrap;
-}
-#bootbars{display:none;align-items:center;gap:7px;}
-#bootbars.on{
-    display:flex;animation:bootdrop .5s cubic-bezier(.2,.85,.25,1);
-}
-@keyframes bootdrop{
-    from{transform:translateY(-16px);opacity:0;}
-    to{transform:translateY(0);opacity:1;}
-}
-#bootbars.done{
-    transform:translateY(36px);opacity:0;
-    transition:transform .5s cubic-bezier(.2,.85,.25,1),opacity .45s;
-    pointer-events:none;
-}
-#fps{display:flex;align-items:center;gap:5px;color:#999;}
-#fps svg{display:block;flex:0 0 auto;}
-#console{
-    flex:0 0 auto;height:18vh;min-height:90px;max-height:200px;
-    margin:0 8px 8px;padding:6px 8px;
-    overflow-y:auto;font-size:12px;line-height:1.35;
-    color:#999;background:#0a0a0a;
-    border:1px solid #2a2a2a;white-space:pre-wrap;
-    word-break:break-word;user-select:text;cursor:text;
-    transform:translateY(135%);
-    transition:transform .55s cubic-bezier(.2,.85,.25,1);
-}
-#console.in{transform:translateY(0);}
-#start{
-    position:fixed;inset:0;z-index:10;
-    display:flex;flex-direction:column;
-    align-items:center;justify-content:space-between;
-    background:transparent;transition:opacity .5s;
-}
-#start.hide{opacity:0;pointer-events:none;}
-#logoFly{margin-top:14vh;transition:transform .45s cubic-bezier(.2,.9,.25,1);}
-#logoFly img{max-height:200px;max-width:70vw;width:auto;height:auto;}
-#logoFly.up{transform:translateY(-13vh) scale(.32);}
-#loadFly{
-    margin-bottom:30vh;cursor:pointer;user-select:none;
-    -webkit-tap-highlight-color:transparent;
-    transition:transform 1.15s cubic-bezier(.45,0,.6,1),opacity 1.15s linear;
-}
-#loadFly img{
-    max-height:150px;max-width:40vw;width:auto;height:auto;
-    display:block;transition:transform .15s;
-}
-#loadFly img:hover{transform:scale(1.08);}
-#loadFly.down{transform:translateY(32vh) scale(.8);opacity:0;}
-#fsBtn,#clearBtn,#saveBtn{
-    font:12px/1 monospace;color:#ccc;
-    background:#0a0a0a;border:1px solid #2a2a2a;
-    border-radius:4px;padding:4px 8px;cursor:pointer;
-    transition:color .2s;
-}
-#fsBtn:hover,#clearBtn:hover,#saveBtn:hover{color:#fff;}
-#credit{color:#888;font-size:11px;white-space:nowrap;}
-#canvas:fullscreen{
-    max-width:none;max-height:none;width:100%;height:100%;
-}
-#canvas:-webkit-full-screen{
-    max-width:none;max-height:none;width:100%;height:100%;
-}
-#errOverlay{
-    position:fixed;left:50%;top:12px;
-    transform:translateX(-50%);z-index:50;
-    max-width:min(92vw,720px);display:none;
-    background:#1a0000;border:1px solid #a33;
-    color:#ffd7d7;font-size:12px;padding:8px 12px;
-    border-radius:6px;white-space:pre-wrap;
-}
-#errOverlay.on{display:block;}
-</style>
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      background: #000;
+      image-rendering: pixelated;
+      outline: none;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* Hide the old logo, background, HUD, progress bars and console. */
+    #bg, #logoDock, #midbar, #console {
+      display: none !important;
+    }
+
+    /* Minimal click-to-start screen. */
+    #start {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      transition: opacity .4s ease;
+    }
+
+    #start.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #logoFly { display: none; }
+
+    #loadFly {
+      margin: 0;
+      padding: 18px 28px;
+      color: #fff;
+      font: 700 20px/1.2 Arial, sans-serif;
+      letter-spacing: 2px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .2s ease, opacity .2s ease;
+    }
+
+    #loadFly:hover {
+      opacity: .75;
+      transform: scale(1.06);
+    }
+
+    #loadFly.down {
+      opacity: 0;
+      transform: scale(.9);
+    }
+
+    #errOverlay {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      z-index: 100;
+      display: none;
+      width: max-content;
+      max-width: min(92vw, 720px);
+      padding: 9px 13px;
+      transform: translateX(-50%);
+      border: 1px solid #a33;
+      border-radius: 6px;
+      background: #1a0000;
+      color: #ffd7d7;
+      font: 12px/1.4 monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    #errOverlay.on { display: block; }
+
+    #saveTopBtn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      padding: 9px 12px;
+      border: 1px solid rgba(255,255,255,.28);
+      border-radius: 6px;
+      background: rgba(12,12,12,.82);
+      color: #fff;
+      font: 12px/1.2 Arial, sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    #saveTopBtn:hover { background: rgba(45,45,45,.92); }
+    #saveTopBtn:disabled { opacity: .55; cursor: default; }
+
+    #canvas:fullscreen,
+    #canvas:-webkit-full-screen {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      object-fit: contain;
+    }
+  </style>
 </head>
 
 <body>
-<div id="errOverlay" role="alert"></div>
-<div id="bg"></div>
+  <div id="errOverlay" role="alert" aria-live="assertive"></div>
+  <button id="saveTopBtn" type="button" title="Save game progress">Save progress</button>
 
-<div id="app">
-    <div id="logoDock">
-        <img src="ref/logo.png" alt="logo" onerror="this.style.display='none'">
-    </div>
+  <!-- Hidden legacy elements are retained because the loader updates them. -->
+  <div id="bg" aria-hidden="true"></div>
+  <div id="app">
+    <div id="logoDock" aria-hidden="true"></div>
 
     <div id="stage">
-        <canvas id="canvas" width="1920" height="1080"></canvas>
+      <canvas id="canvas" width="1920" height="1080" tabindex="0"
+              aria-label="Geometry Dash game"></canvas>
     </div>
 
-    <div id="midbar">
-        <div id="bars">
-            <div class="abrow">
-                <span class="ablabel" id="wasmLabel">WASM</span>
-                <div class="abtrack"><div class="abfill" id="wasmFill"></div></div>
-                <span class="abpct" id="wasmPct">0%</span>
-            </div>
-            <div class="abrow">
-                <span class="ablabel" id="dataLabel">DATA</span>
-                <div class="abtrack"><div class="abfill" id="dataFill"></div></div>
-                <span class="abpct" id="dataPct">0%</span>
-            </div>
+    <div id="midbar" aria-hidden="true">
+      <div id="bars">
+        <div class="abrow">
+          <span id="wasmLabel">WASM</span>
+          <div class="abtrack"><div class="abfill" id="wasmFill"></div></div>
+          <span id="wasmPct">0%</span>
         </div>
-
-        <div id="bootbars">
-            <div class="abtrack"><div class="abfill" id="bootFill"></div></div>
-            <span class="abpct" id="bootPct">0%</span>
+        <div class="abrow">
+          <span id="dataLabel">DATA</span>
+          <div class="abtrack"><div class="abfill" id="dataFill"></div></div>
+          <span id="dataPct">0%</span>
         </div>
-
-        <div id="fps">
-            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="1.2" y="2" width="13.6" height="9" rx="1.6" fill="none" stroke="#888" stroke-width="1.4"/>
-                <rect x="6.5" y="12" width="3" height="2" fill="#888"/>
-                <rect x="4.5" y="14.2" width="7" height="1.3" rx="0.6" fill="#888"/>
-            </svg>
-            <span id="fpsval">-- fps</span>
-        </div>
-
-        <span id="perfval" style="font-size:10px" title="Queue delay is event-to-game polling, not total display latency"></span>
-        <button id="fsBtn" type="button">Fullscreen</button>
-        <button id="saveBtn" type="button" title="Save game progress and local levels">Save progress</button>
-        <button id="clearBtn" type="button" title="Delete saved progress and login">Reset progress</button>
+      </div>
+      <div id="bootbars">
+        <div class="abtrack"><div class="abfill" id="bootFill"></div></div>
+        <span id="bootPct">0%</span>
+      </div>
+      <span id="fpsval">-- fps</span>
+      <span id="perfval"></span>
+      <button id="fsBtn" type="button">Fullscreen</button>
+      <button id="saveBtn" type="button">Save progress</button>
+      <button id="clearBtn" type="button">Reset progress</button>
     </div>
 
-    <div id="console"></div>
-</div>
+    <div id="console" aria-hidden="true"></div>
+  </div>
 
-<div id="start">
-    <div id="logoFly">
-        <img src="ref/logo.png" alt="logo" onerror="this.style.display='none'">
-    </div>
-    <div id="loadFly">
-        <img src="ref/load.png" alt="load" onerror="this.parentElement.textContent='LOADING…';this.remove()">
-    </div>
-</div>
+  <div id="start">
+    <div id="logoFly"></div>
+    <div id="loadFly" role="button" tabindex="0">CLICK TO PLAY</div>
+  </div>
 
-<script src="gd_assets.js?v=9274beaaad27e3fbd46ebce7"></script>
+  <script src="gd_assets.js?v=9274beaaad27e3fbd46ebce7"></script>
 
-<script>
-/*
- * CDN PATH FIX:
- * Resolve all dynamically loaded game files from the repository directory.
- */
+  <script>
+    var GD_BUILD_ID = "9274beaaad27e3fbd46ebce7";
 
-var GD_BUILD_ID='9274beaaad27e3fbd46ebce7';
+    var Module = {
+      canvas: document.getElementById("canvas"),
+      gdInputQueue: [],
+      gdCursorPos: [0, 0],
 
-var Module={
-    canvas:document.getElementById('canvas'),
-    gdInputQueue:[],
-    gdCursorPos:[0,0],
+      locateFile: function (path) {
+        return new URL(path + "?v=" + GD_BUILD_ID, document.baseURI).href;
+      },
 
-    locateFile:function(p){
-        return new URL(p+'?v='+GD_BUILD_ID,document.baseURI).href;
-    },
+      instantiateWasm: function (imports, success) {
+        return GDAssets.instantiateWasm(imports, success);
+      },
 
-    instantiateWasm:function(imports,success){
-        return GDAssets.instantiateWasm(imports,success);
-    },
+      print: function (message) { say(message); },
+      printErr: function (message) { say(message); },
 
-    print:function(s){say(s);},
-    printErr:function(s){say(s);},
-
-    onRuntimeInitialized:function(){
-        window.__gdRuntimeReady=true;
-        if(Module._gd_log_set)Module._gd_log_set(0);
+      onRuntimeInitialized: function () {
+        window.__gdRuntimeReady = true;
+        if (Module._gd_log_set) Module._gd_log_set(0);
 
         setProgress(82);
 
-        try{Module.FS.chdir('/Resources');}
-        catch(e){say('FS.chdir failed: '+e);}
-
-        setTimeout(function(){
-            restoreSaves(function(){
-                setProgress(88);
-                try{
-                    const r=Module._gd_boot();
-                    setProgress(92);
-                    if(r&&typeof r.then==='function'){
-                        r.then(function(){
-                            say('gd_boot resolved');
-                            setProgress(100);
-                        }).catch(function(e){
-                            say('gd_boot rejected: '+e);
-                            var ov=document.getElementById('errOverlay');
-                            if(ov){
-                                ov.textContent='The game crashed ('+e+'). Reload the page to keep playing.';
-                                ov.classList.add('on');
-                            }
-                        });
-                    }else{
-                        say('gd_boot returned (sync)');
-                        setProgress(100);
-                    }
-                }catch(e){
-                    say('gd_boot exception: '+e);
-                }
-            });
-        },100);
-    }
-};
-
-var consoleEl=document.getElementById('console');
-var GD_DEBUG=/[?&]debug(=|&|$)/.test(location.search);
-
-if(!GD_DEBUG){
-    console.log=console.info=console.debug=function(){};
-    consoleEl.style.display='none';
-}
-
-var gdProg=0,gdProgDone=false;
-var gdAssetDone={wasm:false,data:false};
-var gdAssetsFell=false;
-
-function say(s){
-    if(GD_DEBUG)console.log(s);
-}
-
-function setProgress(p){
-    gdProg=Math.max(gdProg,Math.min(100,p));
-    var f=document.getElementById('bootFill');
-    var t=document.getElementById('bootPct');
-    if(f)f.style.width=gdProg+'%';
-    if(t)t.textContent=Math.round(gdProg)+'%';
-    if(gdProg>=100)gdProgDone=true;
-}
-
-function resetProgress(){
-    gdProg=0;
-    gdProgDone=false;
-    gdAssetsFell=false;
-    gdAssetDone={wasm:false,data:false};
-    document.getElementById('bars').classList.remove('fall');
-    document.getElementById('bootbars').classList.remove('on','done');
-    document.getElementById('bootFill').style.width='0%';
-    document.getElementById('bootPct').textContent='0%';
-}
-
-function restoreSaves(then){
-    var called=false;
-    function finish(){
-        if(!called){called=true;then();}
-    }
-
-    setTimeout(finish,3000);
-
-    try{
-        var req=indexedDB.open('gdwasm_saves',1);
-        req.onupgradeneeded=function(){
-            req.result.createObjectStore('files');
-        };
-        req.onerror=finish;
-
-        req.onsuccess=function(){
-            var db=req.result;
-            try{
-                var store=db.transaction('files','readonly').objectStore('files');
-                var keysReq=store.getAllKeys();
-
-                keysReq.onerror=finish;
-                keysReq.onsuccess=function(){
-                    var keys=keysReq.result||[];
-                    if(!keys.length){finish();return;}
-
-                    var pending=keys.length;
-
-                    function one(){
-                        if(--pending===0)finish();
-                    }
-
-                    keys.forEach(function(k){
-                        var g=store.get(k);
-                        g.onerror=one;
-                        g.onsuccess=function(){
-                            try{
-                                if(g.result&&g.result.byteLength){
-                                    var s=String(k);
-                                    var base=s.indexOf('AppData/')===0?'/':'/Resources/';
-                                    Module.FS.writeFile(base+s,new Uint8Array(g.result));
-                                }
-                            }catch(e){
-                                say('[persist] restore '+k+': '+e);
-                            }
-                            one();
-                        };
-                    });
-                };
-            }catch(e){finish();}
-        };
-    }catch(e){finish();}
-}
-
-var started=false;
-
-function gdStart(){
-    if(started)return;
-    started=true;
-    window.__gdLoadStarted=true;
-
-    resetProgress();
-
-    var startEl=document.getElementById('start');
-    var flyEl=document.getElementById('logoFly');
-
-    flyEl.style.transform='translateY(-13vh) scale(.32)';
-    document.getElementById('loadFly').classList.add('down');
-
-    setTimeout(function(){startEl.classList.add('hide');},420);
-    setTimeout(function(){document.getElementById('logoDock').classList.add('in');},420);
-    setTimeout(function(){document.getElementById('stage').classList.add('in');},430);
-    setTimeout(function(){document.getElementById('midbar').classList.add('in');},480);
-    setTimeout(function(){document.getElementById('console').classList.add('in');},540);
-    setTimeout(function(){startEl.style.display='none';},1700);
-
-    GDAssets.loadScript().then(function(code){
-        var s=document.createElement('script');
-        s.textContent=code;
-        document.body.appendChild(s);
-    }).catch(function(e){
-        GDAssets.fail(e);
-        var ov=document.getElementById('errOverlay');
-        if(ov){
-            ov.textContent='Game loading failed: '+e;
-            ov.classList.add('on');
+        try {
+          Module.FS.chdir("/Resources");
+        } catch (error) {
+          say("FS.chdir failed: " + error);
         }
-    });
-}
 
-document.getElementById('loadFly').addEventListener('click',gdStart);
+        setTimeout(function () {
+          restoreSaves(function () {
+            setProgress(88);
 
-document.getElementById('saveBtn').addEventListener('click',function(){
-    if(!window.__gdRuntimeReady)return;
-    try{
-        if(Module._gd_request_save)Module._gd_request_save();
-        this.textContent='Save requested';
-        var b=this;
-        setTimeout(function(){b.textContent='Save progress';},3000);
-    }catch(e){}
-});
+            try {
+              var result = Module._gd_boot();
+              setProgress(92);
 
-document.getElementById('clearBtn').addEventListener('click',function(){
-    if(!confirm('Clear saved progress and login on this site?'))return;
-    try{
-        if(Module._gd_autosave_set)Module._gd_autosave_set(0);
-    }catch(e){}
-    Promise.all([
-        caches.delete('gdwasm-assets'),
-        new Promise(function(resolve){
-            var r=indexedDB.deleteDatabase('gdwasm_saves');
-            r.onsuccess=r.onerror=r.onblocked=resolve;
-        })
-    ]).then(function(){location.reload();});
-});
-
-document.addEventListener('keydown',function(e){
-    if(!started&&(
-        e.code==='Space'||e.key===' '||
-        e.code==='Enter'||e.key==='Enter'||
-        e.code==='NumpadEnter'
-    )){
-        e.preventDefault();
-        gdStart();
-    }
-});
-
-document.addEventListener('visibilitychange',function(){
-    if(document.hidden&&window.__gdRuntimeReady){
-        try{
-            if(Module._gd_request_save)Module._gd_request_save();
-        }catch(e){}
-    }
-});
-</script>
-
-<script src="gd_input.js?v=9274beaaad27e3fbd46ebce7"></script>
-
-<script>
-(function(){
-    var b=document.getElementById('fsBtn');
-    var d=document;
-    var c=document.getElementById('canvas');
-
-    function F(){
-        return d.fullscreenElement||d.webkitFullscreenElement||
-            d.mozFullScreenElement||d.msFullscreenElement;
-    }
-
-    function U(){
-        b.textContent=F()?'Exit Fullscreen':'Fullscreen';
-    }
-
-    function T(){
-        try{
-            if(F()){
-                (d.exitFullscreen||d.webkitExitFullscreen||
-                d.mozCancelFullScreen||d.msExitFullscreen).call(d);
-            }else{
-                (c.requestFullscreen||c.webkitRequestFullscreen||
-                c.mozRequestFullScreen||c.msRequestFullscreen).call(c);
+              if (result && typeof result.then === "function") {
+                result.then(function () {
+                  say("gd_boot resolved");
+                  setProgress(100);
+                }).catch(function (error) {
+                  say("gd_boot rejected: " + error);
+                  showError("The game crashed (" + error + "). Reload the page to try again.");
+                });
+              } else {
+                say("gd_boot returned (sync)");
+                setProgress(100);
+              }
+            } catch (error) {
+              say("gd_boot exception: " + error);
+              showError("The game could not start: " + error);
             }
-        }catch(err){}
+          });
+        }, 100);
+      }
+    };
+
+    var consoleEl = document.getElementById("console");
+    var GD_DEBUG = /[?&]debug(=|&|$)/.test(location.search);
+
+    if (!GD_DEBUG) {
+      console.log = console.info = console.debug = function () {};
+      consoleEl.style.display = "none";
     }
 
-    b.addEventListener('click',function(e){
-        e.preventDefault();
-        e.stopPropagation();
-        T();
-        b.blur();
-    });
+    var gdProg = 0;
+    var gdProgDone = false;
+    var gdAssetDone = { wasm: false, data: false };
+    var gdAssetsFell = false;
 
-    ['fullscreenchange','webkitfullscreenchange',
-    'mozfullscreenchange','MSFullscreenChange'].forEach(function(n){
-        d.addEventListener(n,U);
-    });
+    function say(message) {
+      if (GD_DEBUG) console.log(message);
+    }
 
-    U();
-})();
-</script>
+    function showError(message) {
+      var overlay = document.getElementById("errOverlay");
+      if (overlay) {
+        overlay.textContent = message;
+        overlay.classList.add("on");
+      }
+    }
 
-<script>
-(function(){
-    var ov=document.getElementById('errOverlay');
+    function setProgress(percent) {
+      gdProg = Math.max(gdProg, Math.min(100, percent));
 
-    function err(m){
-        if(ov){
-            ov.textContent=m;
-            ov.classList.add('on');
+      var fill = document.getElementById("bootFill");
+      var label = document.getElementById("bootPct");
+      if (fill) fill.style.width = gdProg + "%";
+      if (label) label.textContent = Math.round(gdProg) + "%";
+
+      if (gdProg >= 100) gdProgDone = true;
+    }
+
+    function resetProgress() {
+      gdProg = 0;
+      gdProgDone = false;
+      gdAssetsFell = false;
+      gdAssetDone = { wasm: false, data: false };
+
+      var bars = document.getElementById("bars");
+      var bootBars = document.getElementById("bootbars");
+      var fill = document.getElementById("bootFill");
+      var label = document.getElementById("bootPct");
+
+      if (bars) bars.classList.remove("fall");
+      if (bootBars) bootBars.classList.remove("on", "done");
+      if (fill) fill.style.width = "0%";
+      if (label) label.textContent = "0%";
+    }
+
+    function restoreSaves(done) {
+      var finished = false;
+
+      function finish() {
+        if (!finished) {
+          finished = true;
+          done();
         }
+      }
+
+      setTimeout(finish, 3000);
+
+      try {
+        var request = indexedDB.open("gdwasm_saves", 1);
+
+        request.onupgradeneeded = function () {
+          request.result.createObjectStore("files");
+        };
+
+        request.onerror = finish;
+
+        request.onsuccess = function () {
+          var db = request.result;
+
+          try {
+            var store = db.transaction("files", "readonly").objectStore("files");
+            var keysRequest = store.getAllKeys();
+
+            keysRequest.onerror = finish;
+            keysRequest.onsuccess = function () {
+              var keys = keysRequest.result || [];
+              if (!keys.length) {
+                finish();
+                return;
+              }
+
+              var pending = keys.length;
+
+              function oneFinished() {
+                pending--;
+                if (pending === 0) finish();
+              }
+
+              keys.forEach(function (key) {
+                var getRequest = store.get(key);
+
+                getRequest.onerror = oneFinished;
+                getRequest.onsuccess = function () {
+                  try {
+                    if (getRequest.result && getRequest.result.byteLength) {
+                      var name = String(key);
+                      var base = name.indexOf("AppData/") === 0 ? "/" : "/Resources/";
+                      Module.FS.writeFile(base + name, new Uint8Array(getRequest.result));
+                    }
+                  } catch (error) {
+                    say("[persist] restore " + key + ": " + error);
+                  }
+
+                  oneFinished();
+                };
+              });
+            };
+          } catch (_) {
+            finish();
+          }
+        };
+      } catch (_) {
+        finish();
+      }
     }
 
-    try{
-        var c=document.createElement('canvas');
-        var gl=c.getContext('webgl2');
+    var started = false;
 
-        if(!gl)
-            err('WebGL2 not available - use Chrome/Edge with hardware acceleration.');
+    function gdStart() {
+      if (started) return;
 
-        if(!window.crossOriginIsolated)
-            console.log('[page] note: page is not cross-origin isolated; threads may be limited.');
+      started = true;
+      window.__gdLoadStarted = true;
+      resetProgress();
 
-        if(typeof WebAssembly.Suspending!=='function'||
-           typeof WebAssembly.promising!=='function')
-            err('This game needs a browser with WebAssembly JSPI support. Update Chrome or Edge.');
+      var startScreen = document.getElementById("start");
+      var loadPrompt = document.getElementById("loadFly");
 
-        if(gl){
-            var lose=gl.getExtension('WEBGL_lose_context');
-            if(lose)lose.loseContext();
-        }
-    }catch(e){
-        err('Feature check failed: '+e);
+      loadPrompt.classList.add("down");
+      setTimeout(function () { startScreen.classList.add("hide"); }, 250);
+      setTimeout(function () { startScreen.style.display = "none"; }, 700);
+
+      GDAssets.loadScript().then(function (code) {
+        var script = document.createElement("script");
+        script.textContent = code;
+        document.body.appendChild(script);
+      }).catch(function (error) {
+        GDAssets.fail(error);
+        showError("Game loading failed: " + error +
+          "\\nThis can happen if the asset CDN or a proxy is temporarily unreachable. Reload and try again.");
+      });
     }
 
-    window.addEventListener('error',function(e){
-        if(e&&e.message&&/JSPI|WebAssembly|wasm|memory/i.test(String(e.message)))
-            err('Runtime error: '+e.message);
+    var loadPrompt = document.getElementById("loadFly");
+    loadPrompt.addEventListener("click", gdStart);
+    loadPrompt.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        gdStart();
+      }
     });
-})();
-</script>
 
+    var saveTopButton = document.getElementById("saveTopBtn");
+    saveTopButton.addEventListener("click", function () {
+      if (!window.__gdRuntimeReady || !Module._gd_request_save) {
+        saveTopButton.textContent = "Not ready yet";
+        setTimeout(function () {
+          saveTopButton.textContent = "Save progress";
+        }, 1800);
+        return;
+      }
+
+      try {
+        Module._gd_request_save();
+        saveTopButton.textContent = "Save requested";
+        saveTopButton.disabled = true;
+        setTimeout(function () {
+          saveTopButton.textContent = "Save progress";
+          saveTopButton.disabled = false;
+        }, 1800);
+      } catch (error) {
+        showError("Could not request a save: " + error);
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (!started && (
+        event.code === "Space" ||
+        event.key === " " ||
+        event.code === "Enter" ||
+        event.key === "Enter" ||
+        event.code === "NumpadEnter"
+      )) {
+        event.preventDefault();
+        gdStart();
+      }
+    });
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && window.__gdRuntimeReady) {
+        try {
+          if (Module._gd_request_save) Module._gd_request_save();
+        } catch (_) {}
+      }
+    });
+
+    /* Preserve the page's focus/fullscreen messages when embedded. */
+    window.__framed = window.self !== window.top;
+
+    window.addEventListener("message", function (event) {
+      if (event.data === "gd-focus") {
+        window.focus();
+        var canvas = document.getElementById("canvas");
+        if (canvas) {
+          try { canvas.focus({ preventScroll: true }); } catch (_) {}
+        }
+      }
+
+      if (event.data === "gd-fullscreen") {
+        var target = document.getElementById("canvas");
+        try {
+          if (document.fullscreenElement) {
+            document.exitFullscreen();
+          } else if (target) {
+            var requestFullscreen = target.requestFullscreen || target.webkitRequestFullscreen;
+            if (requestFullscreen) requestFullscreen.call(target);
+          }
+        } catch (_) {}
+      }
+    });
+
+    document.addEventListener("click", function () {
+      try {
+        if (window.parent !== window) window.parent.postMessage("gd-click", "*");
+      } catch (_) {}
+    });
+  </script>
+
+  <script src="gd_input.js?v=9274beaaad27e3fbd46ebce7"></script>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById("canvas");
+
+      function isFullscreen() {
+        return document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.mozFullScreenElement ||
+          document.msFullscreenElement;
+      }
+
+      function toggleFullscreen() {
+        try {
+          if (isFullscreen()) {
+            var exit = document.exitFullscreen ||
+              document.webkitExitFullscreen ||
+              document.mozCancelFullScreen ||
+              document.msExitFullscreen;
+            if (exit) exit.call(document);
+          } else {
+            var enter = canvas.requestFullscreen ||
+              canvas.webkitRequestFullscreen ||
+              canvas.mozRequestFullScreen ||
+              canvas.msRequestFullscreen;
+            if (enter) enter.call(canvas);
+          }
+        } catch (_) {}
+      }
+
+      /* The button is hidden with the old HUD, but the function remains available. */
+      var button = document.getElementById("fsBtn");
+      if (button) button.addEventListener("click", toggleFullscreen);
+
+      [
+        "fullscreenchange",
+        "webkitfullscreenchange",
+        "mozfullscreenchange",
+        "MSFullscreenChange"
+      ].forEach(function (eventName) {
+        document.addEventListener(eventName, function () {
+          if (button) button.textContent = isFullscreen()
+            ? "Exit Fullscreen"
+            : "Fullscreen";
+        });
+      });
+    })();
+  </script>
+
+  <script>
+    (function () {
+      try {
+        var testCanvas = document.createElement("canvas");
+        var gl = testCanvas.getContext("webgl2");
+
+        if (!gl) {
+          showError("WebGL2 is unavailable. Try Edge or Chrome with hardware acceleration enabled.");
+        }
+
+        if (!window.crossOriginIsolated) {
+          console.log("[page] Page is not cross-origin isolated; threads may be limited.");
+        }
+
+        if (typeof WebAssembly.Suspending !== "function" ||
+            typeof WebAssembly.promising !== "function") {
+          showError("This game needs a browser with WebAssembly JSPI support. Update Edge or Chrome.");
+        }
+
+        if (gl) {
+          var loseContext = gl.getExtension("WEBGL_lose_context");
+          if (loseContext) loseContext.loseContext();
+        }
+      } catch (error) {
+        showError("Feature check failed: " + error);
+      }
+
+      window.addEventListener("error", function (event) {
+        if (event && event.message &&
+            /JSPI|WebAssembly|wasm|memory/i.test(String(event.message))) {
+          showError("Runtime error: " + event.message);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
